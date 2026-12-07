@@ -50,7 +50,7 @@ const SPIKE = 1.10;                                // R1 (cautious)
 /* Progression styles. Cautious follows Frandsen 2025 strictly. Standard is close to classic plans such as
    Higdon's (long run +1 mile a week early on, ~10–20% later). Ambitious suits runners who recover well. */
 const STYLE = {
-  cautious:  { label: 'Cautious',  spike: 1.10, minStep: 0.5, chronic: 1.25, ramp: 0 },
+  cautious:  { label: 'Cautious',  spike: SPIKE, minStep: 0.5, chronic: 1.25, ramp: 0 },
   standard:  { label: 'Standard',  spike: 1.20, minStep: 1.0, chronic: 1.30, ramp: 0.02 },
   ambitious: { label: 'Ambitious', spike: 1.30, minStep: 1.5, chronic: 1.35, ramp: 0.04 }
 };
@@ -332,8 +332,62 @@ function audit(plan, s) {
   return out;
 }
 
+/* ---------- strength (R11) ----------
+   Lauersen et al. 2014 (BJSM meta-analysis): strength training cut sports injuries to under a third and
+   nearly halved overuse injuries. Blagrove et al. 2018 (Sports Medicine): 2–8% better running economy.
+   Heavy loads and plyometrics help most (Llanos-Lagos et al. 2024), so later phases get heavier.
+   Phases: foundation (bodyweight, technique) → build (heavier + hops) → maintain (short, heavy) → taper. */
+const EX = {
+  squat:    { n: 'Squat', home: 'Bodyweight squat', gym: 'Goblet or back squat', cue: 'Sit back and down, knees track over toes, chest up.' },
+  lunge:    { n: 'Reverse lunge', home: 'Reverse lunge', gym: 'Bulgarian split squat (dumbbells)', cue: 'Long step back, front shin near vertical, drive up through the front heel.' },
+  bridge:   { n: 'Glute bridge', home: 'Single-leg glute bridge', gym: 'Hip thrust (barbell or machine)', cue: 'Squeeze glutes to lift; ribs down, no arching.' },
+  rdl:      { n: 'Single-leg RDL', home: 'Single-leg RDL (bodyweight)', gym: 'Single-leg RDL (dumbbell)', cue: 'Hinge at the hip, back flat, standing knee soft.' },
+  calf:     { n: 'Calf raise', home: 'Single-leg calf raise (step)', gym: 'Weighted calf raise', cue: 'Full range: heel below the step to high on your toes, slow down.' },
+  soleus:   { n: 'Bent-knee calf raise', home: 'Bent-knee calf raise', gym: 'Seated calf raise', cue: 'Knee bent ~45° to load the soleus, which takes big forces when running.' },
+  foot:     { n: 'Short-foot hold', home: 'Short-foot hold', gym: 'Short-foot hold', cue: 'Pull the ball of the foot towards the heel to lift the arch, toes relaxed. Builds the small foot muscles.' },
+  step:     { n: 'Step-up', home: 'Step-up (stairs)', gym: 'Weighted step-up', cue: 'Whole foot on the box, push through the heel, control the lowering.' },
+  pogo:     { n: 'Pogo hops', home: 'Pogo hops', gym: 'Pogo hops', cue: 'Small quick bounces on the balls of your feet, stiff ankles. Stop if anything hurts.' },
+  plank:    { n: 'Plank', home: 'Plank', gym: 'Plank', cue: 'Straight line head to heels, squeeze glutes, breathe.' },
+  side:     { n: 'Side plank', home: 'Side plank', gym: 'Copenhagen plank (short lever)', cue: 'Hips high, body in one line.' },
+  deadbug:  { n: 'Dead bug', home: 'Dead bug', gym: 'Dead bug', cue: 'Lower back pressed down; move opposite arm and leg slowly.' }
+};
+const SPLANS = {
+  foundation: { n: 'Strength: foundation', min: 25, why: 'Bodyweight strength to build tendon and muscle resilience. Strength training is one of the best-evidenced ways to cut running injuries.', ex: [['squat', '3 × 12'], ['lunge', '3 × 8 each leg'], ['bridge', ['3 × 10 each leg', '3 × 10']], ['calf', ['3 × 12 each leg', '3 × 12']], ['soleus', '3 × 15'], ['foot', '3 × 20 s each'], ['plank', '3 × 30 s'], ['deadbug', '2 × 8 each']] },
+  build:      { n: 'Strength: build', min: 35, why: 'Heavier lifts and hops make each stride cheaper (better running economy) and keep you robust as mileage climbs.', ex: [['squat', '4 × 6 heavy (2 reps in reserve)'], ['rdl', '3 × 8 each'], ['lunge', '3 × 8 each'], ['calf', '3 × 10 heavy'], ['soleus', '3 × 12'], ['pogo', '3 × 20'], ['side', '3 × 20 s each'], ['foot', '2 × 20 s each']] },
+  maintain:   { n: 'Strength: maintain', min: 20, why: 'Short and heavy: keeps the strength you’ve built without tiring your legs for key runs.', ex: [['squat', '3 × 5 heavy'], ['rdl', '2 × 6 each'], ['calf', '3 × 10 heavy'], ['pogo', '2 × 15'], ['plank', '2 × 40 s']] },
+  light:      { n: 'Strength: light', min: 15, why: 'A lighter session to stay in the habit during a recovery or taper week.', ex: [['squat', '2 × 10'], ['bridge', ['2 × 10 each leg', '2 × 10']], ['calf', ['2 × 12 each leg', '2 × 12']], ['foot', '2 × 20 s each'], ['plank', '2 × 30 s']] }
+};
+function strengthFor(week, s, N) {
+  const place = s.strength || 'home'; if (place === 'off' || week.phase === 'Race week') return [];
+  const newOrBack = s.level === 'new' || s.returning;
+  let kinds;
+  if (week.phase === 'Taper' || week.phase === 'Recovery week') kinds = ['light'];
+  else if (week.phase === 'Race-specific') kinds = ['maintain'];
+  else if (week.phase === 'Base' || (newOrBack && week.w < 6)) kinds = ['foundation', 'foundation'];
+  else kinds = ['build', 'foundation'];
+  return kinds.map((k, i) => { const t = SPLANS[k]; return { id: `${week.w}-s${i}`, n: t.n, k, min: t.min, why: t.why, place,
+    ex: t.ex.filter(([e]) => !(e === 'pogo' && (s.level === 'new' && week.w < 4))).map(([e, dose]) => ({ n: EX[e][place] || EX[e].n, dose: Array.isArray(dose) ? dose[place === 'gym' ? 1 : 0] : dose, cue: EX[e].cue })) }; });
+}
+
+/* ---------- breaks: pause for illness/injury/holiday and come back safely (R12) ----------
+   Fitness: Coyle et al. 1984 saw VO2max fall ~7% after 21 days and ~16% after 56 days without training,
+   so paces slow ~0.33%/day off (max 12%). Volume restarts lower the longer you were off, and injured or long
+   breaks restart in "returning" mode (easy weeks first). Short illness (<5 days) changes almost nothing. */
+function resumeAfterBreak(s, info) {
+  const days = Math.max(0, Math.round(info.days || 0)), reason = info.reason || 'ill';
+  const vol = days <= 4 ? 1 : days <= 7 ? 0.85 : days <= 14 ? 0.7 : days <= 28 ? 0.55 : 0.4;
+  const baseWeek = Math.max(+info.recentWeekKm || 0, (+s.weekKm || 0) * 0.5), baseLong = Math.max(+info.recentLong || 0, (+s.longKm || 0) * 0.5);
+  const slow = days <= 4 ? 0 : Math.min(0.12, days * 0.0033);
+  const returning = reason === 'injured' || days > 14 || !!s.returning && days > 7;
+  return {
+    patch: { weekKm: r1(Math.max(5, baseWeek * vol)), longKm: r1(Math.max(2, baseLong * (vol + 0.1 > 1 ? 1 : vol + 0.1))), returning, start: ymd(monday(info.resume || new Date())) },
+    fitFactor: 1 + slow,
+    note: days <= 4 ? 'Short break, so you pick up where you left off.' : `${days} days off: this week restarts at about ${Math.round(vol * 100)}% of your previous running${returning ? ', with easy running only for the first three weeks' : ''}, and paces are ${Math.round(slow * 100)}% gentler while your fitness comes back.`
+  };
+}
+
 /* what-if: how a settings change would reshape the plan (used by check-ins) */
 function whatIf(s, opts, change, at) { const p = build({ ...s, ...change }, { ...opts, noSuggest: true }); const w = p.weeks[Math.min(p.weeks.length - 1, at || 0)]; return { peakLong: p.info.peakLong, peakKm: p.info.peakKm, next: w ? { km: w.km, long: (w.ss.find(x => x.ty === 'l') || { km: 0 }).km } : null }; }
-const API = { HM, LEVEL, STYLE, whatIf, WHY, fitness, pacesFor, build, audit, stepsSec, stepsKm, hardSec, pr, mid, riegel, defaultRaceDate, weeksTotal, parseT };
+const API = { HM, LEVEL, STYLE, whatIf, strengthFor, resumeAfterBreak, EX, SPLANS, WHY, fitness, pacesFor, build, audit, stepsSec, stepsKm, hardSec, pr, mid, riegel, defaultRaceDate, weeksTotal, parseT };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PlanEngine = API;
 })(typeof window !== 'undefined' ? window : globalThis);

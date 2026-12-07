@@ -1,0 +1,72 @@
+{
+  "expo": {
+    "name": "Run Coach",
+    "slug": "run-coach",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "runcoach",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.famousn0b0dy.runcoach",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.famousn0b0dy.runcoach",
+      "adaptiveIcon": {
+        "backgroundColor": "#1f45ff",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1f45ff",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 96
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Run Coach uses your location to measure your runs: distance, pace and route.",
+          "locationAlwaysAndWhenInUsePermission": "Allow location 'Always' so Run Coach keeps tracking your run when the screen is locked or you switch apps. It only tracks while a run is in progress.",
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": true
+        }
+      ],
+      "expo-sharing",
+      "@react-native-community/datetimepicker",
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Run Coach reads your heart rate and running workouts (for example from an Apple Watch) to log your runs and coach your effort.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro"
+    }
+  }
+}

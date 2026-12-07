@@ -294,7 +294,7 @@ function checkinOptions() {
     const nxt = r.next && now.next && Math.abs(r.next.km - now.next.km) >= 0.5 ? ` Next week: ${r.next.km} km with a ${r.next.long} km long run (now ${now.next.km} km / ${now.next.long} km).` : '';
     return (d === 0 ? `Longest run stays at ${r.peakLong} km.` : `Longest run ${d > 0 ? 'rises' : 'drops'} to ${r.peakLong} km (${d > 0 ? '+' : ''}${d}), peak week ${r.peakKm} km.`) + nxt; };
   const o = [];
-  if (si < 2) o.push({ id: 'faster', score: easy * 2 + (done > 0.8 ? 1 : 0) - hard * 2, t: 'Build up a bit faster', d: 'Switch to ' + E.STYLE[STYLES[si + 1]].label.toLowerCase() + ' progression. ' + eff({ style: STYLES[si + 1] }, 'faster'), ch: { style: STYLES[si + 1] } });
+  if (si < 2) o.push({ id: 'faster', score: Math.min(2, easy) + (done > 0.8 ? 1 : 0) - hard * 2, t: 'Build up a bit faster', d: 'Switch to ' + E.STYLE[STYLES[si + 1]].label.toLowerCase() + ' progression. ' + eff({ style: STYLES[si + 1] }, 'faster'), ch: { style: STYLES[si + 1] } });
   if (CAPS.find(c => c > cap)) { const c = CAPS.find(c => c > cap); o.push({ id: 'time', score: 1 + (now.peakLong < 16 ? 2 : 0), t: `I have more time on weekdays (${c} min)`, d: eff({ maxMins: c }, 'time'), ch: { maxMins: c } }); }
   if (R < 5) o.push({ id: 'run', score: (now.peakLong < 16 ? 2 : 0) + (easy ? 1 : 0) + (done > 0.9 ? 1 : 0), t: `I could fit in ${R + 1} runs a week`, d: eff({ runs: R + 1 }, 'run'), ch: { runs: R + 1 } });
   if (si > 0) o.push({ id: 'slower', score: hard * 2 + (done < 0.6 ? 2 : 0), t: 'Ease off a bit', d: 'Next week about 10% lighter, then ' + E.STYLE[STYLES[si - 1]].label.toLowerCase() + ' progression from there. ' + eff({ style: STYLES[si - 1] }, 'slower'), ch: { style: STYLES[si - 1] }, apply: () => { const i = curIdx() + 1; S.ease[i] = Math.min(+S.ease[i] || 1, 0.9); } });
@@ -302,7 +302,7 @@ function checkinOptions() {
   if (CAPS.find(c => c < cap)) { const c = [...CAPS].reverse().find(c => c < cap); o.push({ id: 'lesstime', score: (done < 0.6 ? 2 : 0), t: `Less time on weekdays than I thought (${c} min)`, d: eff({ maxMins: c }, 'lesstime'), ch: { maxMins: c } }); }
   if (R > 3) o.push({ id: 'fewer', score: (done < 0.5 ? 2 : 0), t: `Drop to ${R - 1} runs a week`, d: eff({ runs: R - 1 }, 'fewer'), ch: { runs: R - 1 } });
   // growth options are ranked by how much they actually help; one that changes nothing is explained, not suggested
-  o.forEach(x => { if (['faster', 'time', 'run'].includes(x.id)) { const g = gain[x.id] || 0; x.score += Math.min(3, g / 1.5); if (g < 0.5 && x.id === 'faster') { x.score -= 4; x.d += ' Your weekday time is what\u2019s holding the plan back, so more time or another run helps more.'; } } });
+  o.forEach(x => { if (['faster', 'time', 'run'].includes(x.id)) { const g = gain[x.id] || 0; x.score += Math.min(4, g); if (g < 0.5 && x.id === 'faster') { x.score -= 4; x.d += ' Your weekday time is what\u2019s holding the plan back, so more time or another run helps more.'; } } });
   o.sort((a, b) => b.score - a.score);
   const summary = recent.length ? `Your last ${recent.length} runs: ${['Easy', 'Just right', 'Hard', 'Too hard'].map(f => [f, recent.filter(r => r.feel === f).length]).filter(x => x[1]).map(x => x[1] + ' felt ' + x[0].toLowerCase()).join(', ') || 'no feel ratings yet'}. You\u2019ve done ${dn} of ${tot} sessions in the last few weeks.` : '';
   return { o, summary, now };

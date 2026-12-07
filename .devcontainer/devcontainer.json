@@ -1,0 +1,7 @@
+{
+  "name": "Run Coach",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "cd mobile && npm ci",
+  "customizations": { "codespaces": { "openFiles": ["mobile/README.md"] } },
+  "forwardPorts": [8081]
+}

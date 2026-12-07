@@ -1,5 +1,7 @@
 # Run Coach
 
+**iPhone app:** see [`mobile/`](mobile/README.md). It has background GPS, Apple Health, pausing for illness or injury, and strength sessions. The web app below still works too.
+
 A free, self-hosted alternative to Runna for half-marathon training. It runs in Safari, you add it to your iPhone home screen, and everything stays on your phone.
 
 ## What it does
