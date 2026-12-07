@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="bib">
+<header class="bib" id="bibHead">
   <div class="wrap">
     <div class="bibcard">
       <div class="bibtop"><span id="bRace">Half marathon</span><span id="bDate" class="nowrap"></span></div>
@@ -26,30 +26,38 @@
       <div class="bibstrip">
         <div><b id="bWeek">–</b><span>plan week</span></div>
         <div><b id="bKm">–</b><span>km this week</span></div>
-        <div><b id="bGoal">–</b><span>goal</span></div>
+        <div><b id="bGoal">–</b><span id="bGoalL">goal</span></div>
       </div>
       <div class="wkbar" aria-hidden="true"><i id="bBar"></i></div>
     </div>
   </div>
 </header>
-
-<nav class="tabs"><div class="wrap">
-  <a href="#run">Run</a><a href="#week">This week</a><a href="#plan">Plan</a><a href="#log">History</a><a href="#progress">Progress</a><a href="#setup">Setup</a>
-</div></nav>
+<header class="mini" id="miniHead" hidden><div class="wrap"><b id="mTitle"></b><span id="mDays" class="nowrap"></span></div></header>
 
 <main class="wrap">
-  <section id="v-run" hidden></section>
   <section id="v-week" hidden></section>
   <section id="v-plan" hidden></section>
+  <section id="v-run" hidden></section>
   <section id="v-log" hidden></section>
   <section id="v-progress" hidden></section>
   <section id="v-setup" hidden></section>
 </main>
 
+<nav class="tabbar" id="tabbar" aria-label="Main">
+  <a href="#week"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Today</a>
+  <a href="#plan"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>Plan</a>
+  <a href="#run" class="go"><span><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span>Run</a>
+  <a href="#log"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg>History</a>
+  <a href="#progress"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Progress</a>
+</nav>
+
+<!-- Onboarding -->
+<div class="onb" id="onb" hidden><div class="wrap" id="onbBody"></div></div>
+
 <!-- Live run screen -->
 <div class="live" id="live" hidden>
   <div class="livemap" id="liveMap"></div>
-  <div class="livepanel">
+  <div class="livepanel" id="livePanel">
     <div class="gps" id="gpsState">Finding GPS…</div>
     <div class="step" id="lStep" hidden></div>
     <div class="lgrid">
@@ -58,15 +66,18 @@
       <div><b id="lPace">–</b><span>current pace</span></div>
       <div><b id="lAvg">–</b><span>average pace</span></div>
     </div>
+    <div class="paceband" id="paceBand" hidden><i id="paceDot"></i><span>slower</span><span>on target</span><span>faster</span></div>
     <div class="ctl">
       <button id="lPause">Pause</button>
       <button id="lSkip" class="ghostw" hidden>Next step</button>
-      <button id="lStop" class="stop">Finish</button>
+      <button id="lStop" class="stop"><span class="fill"></span><span class="lbl">Hold to finish</span></button>
     </div>
   </div>
+  <div class="countdown" id="countdown" hidden></div>
 </div>
 
-<div class="modal" id="modal" hidden><div class="sheet" id="modalBody"></div></div>
+<div class="modal" id="modal" hidden><div class="sheet" id="modalBody" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
 
 <script src="vendor/leaflet.js"></script>
 <script src="app.js"></script>

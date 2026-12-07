@@ -4,18 +4,47 @@ A free, self-hosted alternative to Runna for half-marathon training. It runs in 
 
 ## What it does
 
-- **Builds a plan** from your race date, goal time, runs per week (3–5) and current fitness. It has base, build and race-specific phases, a lighter week every fourth week, and a two-week taper.
-- **Lets you pick the days.** Each week is a list of sessions you can do whenever suits you.
-- **Tracks runs with GPS** and shows a live map, distance, current and average pace, and a voice split every km.
-- **Guides you through sessions** with voice cues for every warm-up, rep, recovery and pace change.
-- **Adapts the plan to how you run:**
-  - Beat your target pace in two hard sessions in a row, and it offers quicker paces.
-  - Fall well short of target, or log runs that feel hard, and it offers gentler paces and less distance next week.
-  - Miss sessions, and it eases two weeks back to 80% rather than making you cram.
-  - Run your easy runs too fast, and it tells you to slow down.
-- **Shows each run's route on a map,** with km splits and GPX export.
-- **Tracks progress:** planned vs actual distance per week, and a predicted finish time.
-- **Backs up and restores** everything to a file. Do this now and then.
+**A plan built around you.** A six-step setup asks about:
+
+- your race date and how experienced you are
+- whether you're coming back from a break or a niggle
+- what you're running now
+- any recent race or parkrun time
+- your goal: finish strong, or a target time
+- how many runs a week you can do, and how long a weekday run can be
+
+From your answers it works out your current fitness. If your goal is beyond what's realistic in the time you have, it tells you before you start.
+
+**How the plan is shaped:**
+
+- **Your experience sets the rest.** It decides how fast your weekly distance grows, how often a lighter week comes round, and how long your longest run gets.
+- **New runners start with run/walk.**
+- **If you're coming back from a break,** the plan builds slowly and holds off hard sessions for the first three weeks.
+- **Weekday runs fit the time you have.**
+- **The long run grows evenly** and peaks just before the taper.
+- **Your paces get faster gradually,** from today's fitness towards your goal, never faster than is realistic.
+
+**It adapts as you go.** After each run you tap how it felt, and it compares your pace on the hard parts with the target. Then it suggests changes, and nothing changes until you tap "Adjust my plan":
+
+- Beat your targets in hard sessions, and it offers quicker paces.
+- A strong run you weren't asked to do counts too, and can also make your paces quicker.
+- Struggle, or log runs that feel hard, and it offers gentler paces and a lighter next week.
+- If a hard session felt too hard, it offers to make your next one shorter.
+- Miss sessions, and it eases two weeks back to 80% instead of making you cram.
+- Run easy days too fast, or run far more than planned, and it warns you.
+
+**You stay in control.** Any session can be made shorter, swapped for an easy run, or skipped, and every change can be undone.
+
+**Run tracking:**
+
+- **Before you set off:** it waits for a GPS signal, then counts you in with 3-2-1.
+- **On the screen:** a live map, distance and pace, plus a bar showing whether you're on target pace.
+- **Voice cues:** a split every km, every step of the session, and a nudge if you drift off target.
+- **Auto-pause** when you stop on free runs.
+- **Hold to finish,** so a tap in your pocket can't end your run.
+- **After the run:** a summary with your km splits, a short coach note, and your route on a map.
+
+**Everything else:** a progress page with your predicted finish time, GPX import and export, and backup and restore. All your data stays on your phone.
 
 ## Install on iPhone
 

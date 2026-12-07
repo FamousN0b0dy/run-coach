@@ -1,5 +1,5 @@
 // Offline support: app shell cached; map tiles fetched live (cached as you go).
-const V = 'run-coach-v1';
+const V = 'run-coach-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'vendor/leaflet.js',
   'vendor/leaflet.css'];
