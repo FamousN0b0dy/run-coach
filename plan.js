@@ -235,7 +235,7 @@ function build(s, opts) {
       const pace = x.k === 'tempo' ? P.tempo : P.int, lim = Math.max((x.k === 'tempo' ? 0.10 : 0.08) * Math.max(actual, taper ? peakKm : 0), (x.k === 'tempo' ? 12 * 60 : 9 * 60) / pace);
       const core = x.steps.find(y => y.p === pace); if (!core) return;
       const kmOf = () => (core.rep ? core.rep * core.on : core.d) / pace;
-      while (kmOf() > lim + 0.3 && (core.rep ? (core.rep > 2 || core.on > 240) : core.d > 480)) { if (core.rep > 2) core.rep--; else if (core.rep) core.on -= 60; else core.d -= 60; }
+      while (kmOf() > lim * 0.95 + 0.2 && (core.rep ? (core.rep > 2 || core.on > 240) : core.d > 480)) { if (core.rep > 2) core.rep--; else if (core.rep) core.on -= 60; else core.d -= 60; }
       relabel(core);
       x.km = r1(stepsKm(x.steps));
     });
@@ -288,6 +288,7 @@ function build(s, opts) {
     const lead = peakLong < 12 ? `Your longest run only reaches ${r1(peakLong)} km before race day.` : `Your longest run peaks at ${r1(peakLong)} km. Most half-marathon plans peak around 16 km or more (Higdon Novice 1: 16 km).`;
     warnings.push(lead + (useful.length ? ' What would help most: ' + useful.map(l => `${l.label} (long run reaches ${r1(l.km)} km)`).join(', or ') + '.' : peakLong < 12 ? ' Building any faster would risk injury, so plan to run/walk on race day if you need to.' : ' You can still finish; expect the last few km to be tough.'));
   } else if (timeLimited) warnings.push('Your weekday time limit means the long run carries more of each week than ideal. Adding a run, or 10–15 more minutes on one weekday run, would spread the load better.');
+  if (+s.weekKm > 0 && peakKm < +s.weekKm * 0.8) warnings.push(`You run about ${+s.weekKm} km a week now, but ${R} runs with ${+s.maxMins || 60}-minute weekday runs only fit about ${r1(peakKm)} km. Add a run or more weekday time to keep your current volume.`);
   if (N < 8) warnings.push(`Only ${N} weeks to race day. Most published half-marathon plans run 10–16 weeks, so this plan is compressed.`);
   if (F.ambitious) warnings.push(`Your goal is ambitious: you’re around ${fmtT(F.cur)} today and about ${fmtT(F.reach)} looks realistic by race day.`);
   return { weeks, info: { N, F, peakKm: r1(peakKm), peakLong: r1(peakLong), timeLimited, warnings } };
