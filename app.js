@@ -50,117 +50,14 @@ async function trackDel(id) { try { const db = await idb(); db.transaction('trac
 async function trackAll() { try { const db = await idb(); return await new Promise(res => { const out = {}; const c = db.transaction('tracks').objectStore('tracks').openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } else res(out); }; c.onerror = () => res(out); }); } catch (e) { return {}; } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-/* ================= fitness model ================= */
-const LEVEL = {
-  new:     { label: 'New to running',     guess: 9000, peak: { 3: 26, 4: 30, 5: 34 }, ramp: 1.08, cut: 3, longStep: 1.5, peakLong: 16 },
-  some:    { label: 'I run now and then', guess: 7800, peak: { 3: 32, 4: 38, 5: 44 }, ramp: 1.10, cut: 4, longStep: 1.5, peakLong: 19 },
-  regular: { label: 'I run most weeks',   guess: 6900, peak: { 3: 36, 4: 45, 5: 52 }, ramp: 1.10, cut: 4, longStep: 1.6, peakLong: 20 }
-};
-const lv = () => LEVEL[S.settings.level] || LEVEL.some;
-/* today's half-marathon ability (seconds) before adaptation */
-function baseHM() {
-  const s = S.settings, r = riegel(+s.recentDist, parseT(s.recentT));
-  if (r) return r;
-  const g = parseT(s.goal);
-  if (s.goalMode === 'time' && g > 3000) return Math.max(g * 1.06, g + 300);
-  return lv().guess;
-}
-const currentHM = () => baseHM() * (+S.fitAdj || 1);
-function defaultRaceDate() { return ymd(addD(monday(today()), 7 * 16 + 6)); }
-function weeksTotal() { const s = S.settings; const st = s.start ? pd(s.start) : monday(today()); return clamp(Math.ceil((monday(pd(s.date || defaultRaceDate())) - st) / 864e5 / 7) + 1, 4, 30); }
-const maxGain = n => Math.min(0.08, 0.006 * n); // realistic improvement over n weeks
-function targetHM() { const s = S.settings, g = parseT(s.goal); return s.goalMode === 'time' && g > 3000 ? g : currentHM() * (1 - maxGain(weeksTotal()) * 0.5); }
-function realism() { const n = weeksTotal(), cur = currentHM(), tgt = targetHM(), reach = cur * (1 - maxGain(n)); return { cur, tgt, reach, ambitious: tgt < reach * 0.995 }; }
-/* training HM pace for week w: moves from today's fitness toward the goal, never faster than realistic */
-function weekHM(w, N) { const r = realism(), start = r.cur, end = r.tgt >= start ? start : Math.max(r.tgt, r.reach); return start + (end - start) * clamp(w / Math.max(1, N - 3), 0, 1); }
-function pacesFor(hmSec) { const p = hmSec / HM; return { hm: p, easy: [p * 1.18, p * 1.30], long: [p * 1.12, p * 1.24], tempo: p * 0.96, int: p * 0.91, str: p * 0.85 }; }
-const pr = a => a == null ? 'walk' : Array.isArray(a) ? fmtPs(a[0]) + '–' + fmtP(a[1]) : fmtP(a);
-const mid = a => Array.isArray(a) ? (a[0] + a[1]) / 2 : a;
-
-/* ================= plan builder ================= */
-const WHY = {
-  l: 'Builds the endurance to go the full distance. Keep it conversational; time on your feet matters more than pace.',
-  e: 'Easy running builds your aerobic engine and helps you recover. It should feel almost too slow.',
-  tempo: 'Teaches your body to hold a strong, controlled pace for longer, the key skill for a half marathon.',
-  int: 'Short fast reps raise your top-end fitness, which makes race pace feel easier.',
-  hmp: 'Practises your exact race pace so it feels familiar on the day.',
-  fart: 'Playful pace changes that introduce faster running gently.',
-  prog: 'Starts easy and finishes strong, practising running well on tired legs.',
-  shake: 'Keeps your legs sharp without tiring them before race day.',
-  race: 'Race day! Start steady, settle into goal pace, and enjoy it.',
-  rw: 'Run/walk builds fitness safely while you’re starting out. The walk breaks are part of the plan, not a failure.'
-};
-function stepsSec(st) { return st.reduce((a, x) => a + (x.rep ? x.rep * (x.on + (x.off || 0)) : x.d), 0); }
-function stepsKm(st) { return st.reduce((a, x) => a + (x.rep ? x.rep * (x.on / mid(x.p) + (x.off ? x.off / (x.offP ? mid(x.offP) : 600) : 0)) : x.d / (x.p ? mid(x.p) : 600)), 0); }
-function runWalk(min, P) { const n = Math.max(2, Math.round(min / 5)); return [{ t: `${n} × run 4 min, walk 1 min`, rep: n, on: 240, off: 60, p: P.easy, offLabel: 'Walk' }]; }
-function fitCap(steps, cap) { const r = steps.find(x => x.rep); if (!r) { const m = steps.find(x => !x.rep && x.p && !Array.isArray(x.p)); while (m && stepsSec(steps) > cap && m.d > 300) { m.d -= 60; m.t = m.t.replace(/^\d+ min/, Math.round(m.d / 60) + ' min'); } return; } while (stepsSec(steps) > cap && r.rep > 2) r.rep--; r.t = r.t.replace(/^\d+ ×/, r.rep + ' ×'); }
-
-function buildPlan(settings) {
-  const s = settings || S.settings, L = LEVEL[s.level] || LEVEL.some;
-  if (!s.date) s.date = defaultRaceDate();
-  if (!s.start) s.start = ymd(monday(today()));
-  const st = pd(s.start), N = weeksTotal(), R = clamp(+s.runs || 3, 3, 5), capSec = (+s.maxMins || 60) * 60;
-  const k0 = Math.max(s.level === 'new' ? 6 : 8, +s.weekKm || 8), l0 = Math.max(s.level === 'new' ? 2.5 : 4, +s.longKm || 5);
-  const rampFor = w => s.returning && w < 6 ? 1.05 : L.ramp, peakCap = Math.max(k0, L.peak[R]), peakIdx = Math.max(1, N - 3), weeks = [];
-  // spread long-run growth evenly over the build weeks so it peaks just before the taper
-  let builds = 0; for (let w = 1; w < N - 2; w++) if (!((w + 1) % L.cut === 0 && w < peakIdx)) builds++;
-  const longEven = clamp((L.peakLong - l0) / Math.max(1, builds), 0.4, L.longStep);
-  let km = k0, long = l0, bKm = k0, bLong = l0;
-  for (let w = 0; w < N; w++) {
-    const raceWk = w === N - 1, taper = w >= N - 2, cut = !taper && w > 0 && (w + 1) % L.cut === 0 && w < peakIdx;
-    if (w > 0 && !taper) {
-      if (cut) { km = bKm * 0.78; long = bLong * 0.8; }
-      else { km = Math.min(peakCap, bKm * rampFor(w)); long = Math.min(L.peakLong, bLong + Math.min(longEven * (s.returning && w < 6 ? 0.7 : 1), Math.max(0.8, bLong * 0.3))); bKm = km; bLong = long; }
-    }
-    if (w === N - 2) { km = bKm * 0.7; long = Math.min(13, bLong * 0.7); }
-    if (raceWk) km = bKm * 0.5;
-    const ease = +S.ease[w] || 1, wkKm = km * ease, wkLong = Math.min(long * ease, 21);
-    const P = pacesFor(weekHM(w, N)), RP = pacesFor(targetHM());
-    const phase = raceWk ? 'Race week' : taper ? 'Taper' : cut ? 'Recovery week' : w >= N - 7 ? 'Race-specific' : w < N * 0.35 ? 'Base' : 'Build';
-    const rw = s.level === 'new' && wkLong < 6;
-    const wu = [{ t: 'Warm-up jog', d: 600, p: P.easy }], cd = [{ t: 'Cool-down jog', d: 420, p: P.easy }];
-    const ss = [];
-    // long run (or the race)
-    if (raceWk) ss.push({ n: 'Race day: ' + s.race, ty: 'race', why: WHY.race, km: HM, steps: [{ t: 'Start steady, settle into goal pace by 3 km', d: targetHM(), p: RP.hm }] });
-    else {
-      const steps = rw ? runWalk(wkLong * mid(P.long) / 60, P) : (w >= N - 6 && !taper && !cut && wkLong >= 12) ? [{ t: `Easy ${r1(wkLong - 4)} km`, d: (wkLong - 4) * mid(P.long), p: P.long }, { t: 'Last 4 km at goal pace', d: 4 * RP.hm, p: RP.hm }] : [{ t: `${r1(wkLong)} km easy and conversational`, d: wkLong * mid(P.long), p: P.long }];
-      ss.push({ n: rw ? 'Long run/walk' : 'Long run', ty: 'l', why: rw ? WHY.rw : WHY.l, km: r1(wkLong), steps });
-    }
-    // one quality session, chosen by phase and level
-    const hardOK = !(s.returning && w < 3);
-    let q = null;
-    if (raceWk) q = { n: 'Shakeout + pickups', k: 'shake', steps: [...wu, { t: '4 × 1 min at goal pace', rep: 4, on: 60, off: 90, p: RP.hm, offP: P.easy }, ...cd] };
-    else if (!hardOK) q = null;
-    else if (cut || (s.level === 'new' && w < 4)) { const n = s.level === 'new' ? 5 : 6; q = { n: 'Fartlek', k: 'fart', steps: [...wu, { t: `${n} × 1 min brisk, 1 min easy`, rep: n, on: 60, off: 60, p: P.tempo, offP: P.easy }, ...cd] }; }
-    else if (taper) q = { n: 'Tempo sharpener', k: 'tempo', steps: [...wu, { t: '12 min tempo', d: 720, p: P.tempo }, ...cd] };
-    else {
-      const kind = w >= N - 7 ? (w % 2 ? 'hmp' : 'tempo') : (w % 2 ? 'int' : 'tempo');
-      if (kind === 'tempo') { const m = Math.min(s.level === 'new' ? 24 : 30, 12 + 2 * Math.floor(w / 2)); q = { n: m > 20 ? 'Tempo run' : 'Steady tempo', k: 'tempo', steps: [...wu, m > 20 ? { t: `2 × ${Math.round(m / 2)} min tempo, 2 min jog`, rep: 2, on: Math.round(m / 2) * 60, off: 120, p: P.tempo, offP: P.easy } : { t: `${m} min tempo`, d: m * 60, p: P.tempo }, ...cd] }; }
-      else if (kind === 'int') { const n = Math.min(7, 4 + Math.floor(w / 3)), on = w > 6 ? 240 : 180; q = { n: 'Intervals', k: 'int', steps: [...wu, { t: `${n} × ${on / 60} min fast, 90 s jog`, rep: n, on, off: 90, p: P.int, offP: P.easy }, ...cd] }; }
-      else { const n = Math.min(4, 2 + Math.floor((w - (N - 7)) / 2)), m = Math.min(20, 10 + 2 * Math.floor(w / 4)); q = { n: 'Race-pace blocks', k: 'hmp', steps: [...wu, { t: `${n} × ${m} min at goal pace, 3 min jog`, rep: n, on: m * 60, off: 180, p: RP.hm, offP: P.easy }, ...cd] }; }
-    }
-    if (q) { fitCap(q.steps, capSec); ss.push({ n: q.n, ty: 'q', k: q.k, why: WHY[q.k], steps: q.steps, km: r1(stepsKm(q.steps)) }); }
-    if (R >= 5 && !taper && hardOK && s.level !== 'new') { const m = Math.max(15, Math.min(Math.round(capSec / 60) - 10, 20 + Math.min(15, w))); const steps = [{ t: `${m} min easy`, d: m * 60, p: P.easy }, { t: '10 min steady, finishing near tempo', d: 600, p: P.tempo }]; ss.push({ n: 'Progression run', ty: 'q', k: 'prog', why: WHY.prog, steps, km: r1(stepsKm(steps)) }); }
-    // easy runs fill the remaining distance, capped by the time you have
-    const used = ss.reduce((a, b) => a + (b.ty === 'race' ? 0 : b.km), 0), left = Math.max(0, R - ss.length);
-    for (let i = 0; i < left; i++) {
-      const e = r1(raceWk ? 3 : clamp((wkKm - used) / left, s.level === 'new' ? 2 : 3, capSec / mid(P.easy)));
-      const strides = i === left - 1 && !raceWk && !rw && w > 0;
-      const steps = rw ? runWalk(e * mid(P.easy) / 60, P) : [{ t: `${e} km easy`, d: e * mid(P.easy), p: P.easy }, ...(strides ? [{ t: '6 × 20 s strides, walk back', rep: 6, on: 20, off: 60, p: P.str }] : [])];
-      ss.push({ n: rw ? 'Easy run/walk' : strides ? 'Easy + strides' : 'Easy run', ty: 'e', why: rw ? WHY.rw : WHY.e, km: e, steps });
-    }
-    ss.forEach((x, i) => applyMod(x, S.mods[w + '-' + i], P));
-    weeks.push({ w, start: addD(st, w * 7), phase, km: r1(ss.reduce((a, b) => a + (b.skipped ? 0 : b.km), 0)), ss, P });
-  }
-  return weeks;
-}
-function applyMod(x, mod, P) {
-  if (!mod || x.ty === 'race') return;
-  x.mod = mod;
-  if (mod === 'skip') { x.skipped = true; return; }
-  if (mod === 'short') { x.steps = x.steps.map(s => { if (s.rep) { const n = Math.max(2, Math.round(s.rep * 0.7)); return { ...s, rep: n, t: s.t.replace(/^\d+ ×/, n + ' ×') }; } return { ...s, d: s.d * 0.7, t: s.t.replace(/^([\d.]+) km/, (m0, k) => r1(k * 0.7) + ' km').replace(/^(\d+) min/, (m0, k) => Math.round(k * 0.7) + ' min') }; }); x.km = r1(x.km * 0.7); x.n += ' (shorter)'; }
-  if (mod === 'easy') { const e = r1(Math.max(3, x.km * 0.8)); x.steps = [{ t: `${e} km easy`, d: e * mid(P.easy), p: P.easy }]; x.km = e; x.n = 'Easy run (swapped)'; x.ty = 'e'; x.why = WHY.e; }
-}
+/* ================= plan engine (plan.js) ================= */
+const E = window.PlanEngine;
+const LEVEL = E.LEVEL, pr = E.pr, stepsSec = E.stepsSec;
+const defaultRaceDate = () => E.defaultRaceDate(today());
+const realism = () => E.fitness(S.settings, S.fitAdj, today());
+const currentHM = () => realism().cur, targetHM = () => realism().tgt;
+let PLANINFO = null;
+function buildPlan() { const r = E.build(S.settings, { today: today(), ease: S.ease, mods: S.mods, fitAdj: S.fitAdj }); PLANINFO = r.info; return r.weeks; }
 
 /* ================= match runs to sessions ================= */
 function weekRuns(wk) { const a = +wk.start, b = +addD(wk.start, 7); return S.runs.filter(r => { const t = +pd(r.date); return t >= a && t < b; }); }
@@ -247,7 +144,7 @@ function renderWeek() {
 function planBars(plan, ci) { const max = Math.max(...plan.map(w => w.km), 1); return `<div style="display:flex;align-items:flex-end;gap:3px;height:90px;margin:10px 0 4px" aria-hidden="true">${plan.map(w => `<div style="flex:1;height:${Math.max(4, w.km / max * 100)}%;border-radius:3px 3px 0 0;background:${w.w === ci ? 'var(--coral)' : /Recovery|Taper|Race/.test(w.phase) ? 'color-mix(in srgb,var(--blue) 35%,transparent)' : 'var(--blue)'}"></div>`).join('')}</div><div class="row mute sm" style="justify-content:space-between"><span>Week 1</span><span>Race</span></div>`; }
 function renderPlan() {
   const ci = curIdx(), peak = Math.max(...PLAN.slice(0, -1).map(w => w.km)), pl = Math.max(...PLAN.map(w => (w.ss.find(x => x.ty === 'l') || { km: 0 }).km));
-  $('#v-plan').innerHTML = `<div class="card"><h2>Your ${PLAN.length}-week plan</h2><p class="mute" style="margin:6px 0 0">Builds to ≈ ${peak} km a week and a ${pl} km long run. Pale bars are recovery and taper weeks.</p>${planBars(PLAN, ci)}</div>` +
+  $('#v-plan').innerHTML = `<div class="card"><h2>Your ${PLAN.length}-week plan</h2><p class="mute" style="margin:6px 0 0">Builds to ≈ ${peak} km a week and a ${pl} km long run. Pale bars are recovery and taper weeks.</p>${planBars(PLAN, ci)}</div>${warnHTML()}${HOW}` +
     PLAN.map(wk => { const stt = status(wk), n = stt.filter(x => x.done).length; return `<details class="card" ${wk.w === ci ? 'open' : ''}><summary>Week ${wk.w + 1} · ${esc(wk.phase)} · ≈ ${wk.km} km <span class="mute">(${fmtD(wk.start)}) · ${n}/${wk.ss.filter(x => !x.skipped).length}</span></summary>${wk.ss.map((s, j) => sessHTML(wk, s, j, stt[j])).join('')}</details>`; }).join('');
 }
 function renderRun() {
@@ -286,6 +183,19 @@ function renderProgress() {
   <div class="row" style="margin-top:8px"><button class="ghost small" id="resetPace">Reset adapted paces</button><button class="ghost small" id="restart">Restart plan from this week</button></div>
   <p class="mute sm">Everything is stored on this phone only. Export a backup now and then (to Files or iCloud Drive).</p></div>`;
 }
+const warnHTML = () => (PLANINFO && PLANINFO.warnings.length) ? PLANINFO.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('') : '';
+const SRC = [
+  ['No single run more than 10% longer than your longest run in the past 30 days', 'Frandsen et al., British Journal of Sports Medicine 2025: 5,205 runners; runs 10–30% longer than that raised overuse-injury rate by 64%.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/'],
+  ['Weekly distance builds about 10% a week, never 25% above recent weeks', 'Nielsen et al. 2014: novices who increased by more than 30% a week had more injuries. The strict "10% rule" itself isn\u2019t proven, so recovery weeks and returning to a recent level are allowed.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6253751/'],
+  ['Long run capped at 35–50% of the week (by runs per week) and 150 minutes', 'Daniels\u2019 Running Formula caps long runs at 25–30% of weekly distance and 150 min. That isn\u2019t possible on 3–4 runs a week, so the cap scales with how often you run.', ''],
+  ['Threshold work ≤10% and intervals ≤8% of weekly distance per session', 'Daniels\u2019 Running Formula volume limits for threshold (T) and interval (I) training.', ''],
+  ['About 80% of your running time is easy', 'Muñoz, Seiler et al. 2014: recreational runners doing ~77% easy running improved their 10K more than those doing lots of moderate running.', 'https://pubmed.ncbi.nlm.nih.gov/23752040/'],
+  ['Threshold is the main hard session', 'The half marathon is raced just under lactate threshold (McMillan, Pfitzinger), so tempo and cruise intervals lead, with occasional VO₂ intervals and race-pace blocks near the end.', ''],
+  ['Two-week taper, cutting volume 41–60% but keeping some intensity and your usual number of runs', 'Bosquet et al. 2007 meta-analysis of 27 studies (Medicine & Science in Sports & Exercise).', 'https://pubmed.ncbi.nlm.nih.gov/17762369/'],
+  ['A lighter week every 3–4 weeks', 'Common to Higdon, Pfitzinger and Daniels plans.', ''],
+  ['Beginners: run/walk at first, no VO₂ intervals or race-pace blocks; coming back from a break: three easy weeks first', 'Higdon\u2019s Novice 1 half-marathon plan has no speedwork; returning runners rebuild before adding intensity.', '']
+];
+const HOW = `<details class="card"><summary>How your plan is built</summary><p class="mute sm">Every plan follows these rules, based on research and on well-known plans. The app checks each week against them.</p><ul class="sm" style="padding-left:18px">${SRC.map(([t, d, u]) => `<li style="margin:8px 0"><b>${t}.</b> <span class="mute">${d}</span>${u ? ` <a href="${u}" target="_blank" rel="noopener">Source</a>` : ''}</li>`).join('')}</ul></details>`;
 const TITLES = { week: 'Today', plan: 'Plan', run: 'Run', log: 'History', progress: 'Progress' };
 function renderHead() {
   const s = S.settings, race = pd(s.date), days = Math.round((race - today()) / 864e5), i = curIdx(), wk = PLAN[i];
@@ -336,7 +246,7 @@ function renderOnb() {
     <label>Longest weekday run you can fit in</label>${seg('maxMins', [30, 45, 60, 90].map(v => ({ l: v + ' min', v })), O.maxMins)}
     <p class="mute sm" style="margin-top:-6px">Long runs can go over this, so save them for when you have more time.</p>
     <div class="card preview"><h3>Your plan</h3><p class="sm" style="margin:6px 0">${p.length} weeks · builds to ≈ ${peak} km a week · longest run ${pl} km · ${O.goalMode === 'time' ? 'goal ' + fmtT(parseT(O.goal)) : 'predicted ' + fmtT(rl.tgt)}</p>${planBars(p, -1)}
-    <p class="mute sm">Week 1: ${p[0].ss.map(s => esc(s.n)).join(', ')}.</p></div>${nav(O._edit ? 'Update my plan' : 'Start my plan')}`; }
+    <p class="mute sm">Week 1: ${p[0].ss.map(s => esc(s.n + ' ' + s.km + ' km')).join(', ')}.</p></div>${warnHTML()}${nav(O._edit ? 'Update my plan' : 'Start my plan')}`; }
   $('#onbBody').innerHTML = dots + h; $('#onb').scrollTo(0, 0);
 }
 function readOnb() {

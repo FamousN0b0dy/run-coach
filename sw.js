@@ -1,6 +1,6 @@
 // Offline support: app shell cached; map tiles fetched live (cached as you go).
-const V = 'run-coach-v2';
-const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png',
+const V = 'run-coach-v3';
+const SHELL = ['./', 'index.html', 'plan.js', 'app.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png',
   'vendor/leaflet.js',
   'vendor/leaflet.css'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

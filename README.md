@@ -46,6 +46,12 @@ From your answers it works out your current fitness. If your goal is beyond what
 
 **Everything else:** a progress page with your predicted finish time, GPX import and export, and backup and restore. All your data stays on your phone.
 
+## How plans are built (and checked)
+
+The plan engine (`plan.js`) follows evidence-based rules. Each rule is listed with its source at the top of the file and in the app under **Plan → How your plan is built**.
+
+`node tools/audit.js` builds plans for 11 different runner profiles, from total beginners to 5-runs-a-week runners, and checks every week against those rules. It also prints each plan next to published benchmarks (Higdon, Pfitzinger) so the comparison can be read side by side.
+
 ## Install on iPhone
 
 1. Open the GitHub Pages link in **Safari**.
