@@ -25,8 +25,8 @@ const riegel = (km, t, toKm = HM) => (km >= 1 && t > 0) ? t * Math.pow(toKm / km
 /* ================= storage ================= */
 const KEY = 'runcoach-v1';
 const DEF = {
-  settings: { race: 'Half marathon', date: '', goalMode: 'finish', goal: '', level: 'some', returning: false, runs: 3, weekKm: 10, longKm: 6, recentDist: '', recentT: '', maxMins: 60, start: '', voice: true, autoPause: true, onboarded: false },
-  runs: [], done: {}, ease: {}, mods: {}, fitAdj: 1, seen: {}, coachLog: []
+  settings: { race: 'Half marathon', date: '', goalMode: 'finish', goal: '', level: 'some', returning: false, runs: 3, weekKm: 10, longKm: 6, recentDist: '', recentT: '', maxMins: 60, style: 'standard', checkEvery: 3, start: '', voice: true, autoPause: true, onboarded: false },
+  runs: [], done: {}, ease: {}, mods: {}, fitAdj: 1, seen: {}, coachLog: [], checkin: { runs: 0, date: '' }
 };
 let S = JSON.parse(JSON.stringify(DEF));
 function load() {
@@ -180,12 +180,13 @@ function renderProgress() {
   <div class="card"><h3>Settings</h3><div class="row" style="margin-top:8px"><button class="ghost small" id="editPlan">Edit my plan</button><button class="ghost small" id="exportBk">Export backup</button><button class="ghost small" id="importBk">Restore backup</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   <label style="display:flex;gap:10px;align-items:center;margin:14px 0 6px"><input type="checkbox" id="fVoice" style="width:22px;min-height:22px" ${S.settings.voice ? 'checked' : ''}> Voice cues during runs</label>
   <label style="display:flex;gap:10px;align-items:center;margin:6px 0"><input type="checkbox" id="fAuto" style="width:22px;min-height:22px" ${S.settings.autoPause ? 'checked' : ''}> Auto-pause when I stop on free runs</label>
-  <div class="row" style="margin-top:8px"><button class="ghost small" id="resetPace">Reset adapted paces</button><button class="ghost small" id="restart">Restart plan from this week</button></div>
+  <label style="margin-top:12px">Check-ins</label><select id="fCheck"><option value="3" ${+S.settings.checkEvery === 3 ? 'selected' : ''}>Every 3 runs</option><option value="6" ${+S.settings.checkEvery === 6 ? 'selected' : ''}>Every 6 runs</option><option value="0" ${!+S.settings.checkEvery ? 'selected' : ''}>Off</option></select>
+  <div class="row" style="margin-top:8px"><button class="ghost small" id="checkNow">Check in now</button><button class="ghost small" id="resetPace">Reset adapted paces</button><button class="ghost small" id="restart">Restart plan from this week</button></div>
   <p class="mute sm">Everything is stored on this phone only. Export a backup now and then (to Files or iCloud Drive).</p></div>`;
 }
 const warnHTML = () => (PLANINFO && PLANINFO.warnings.length) ? PLANINFO.warnings.map(w => `<div class="warn">${esc(w)}</div>`).join('') : '';
 const SRC = [
-  ['No single run more than 10% longer than your longest run in the past 30 days', 'Frandsen et al., British Journal of Sports Medicine 2025: 5,205 runners; runs 10–30% longer than that raised overuse-injury rate by 64%.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/'],
+  ['Single runs grow gradually: at most 10% (Cautious), 20% (Standard) or 30% (Ambitious) longer than your longest run in the past 30 days', 'Frandsen et al., British Journal of Sports Medicine 2025: 5,205 runners; runs 10–30% longer raised overuse-injury rate by 64%. Standard matches classic plans such as Higdon\u2019s, which add about 1.6 km a week to the long run. Check-ins let you change this any time.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12421110/'],
   ['Weekly distance builds about 10% a week, never 25% above recent weeks', 'Nielsen et al. 2014: novices who increased by more than 30% a week had more injuries. The strict "10% rule" itself isn\u2019t proven, so recovery weeks and returning to a recent level are allowed.', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6253751/'],
   ['Long run capped at 35–50% of the week (by runs per week) and 150 minutes', 'Daniels\u2019 Running Formula caps long runs at 25–30% of weekly distance and 150 min. That isn\u2019t possible on 3–4 runs a week, so the cap scales with how often you run.', ''],
   ['Threshold work ≤10% and intervals ≤8% of weekly distance per session', 'Daniels\u2019 Running Formula volume limits for threshold (T) and interval (I) training.', ''],
@@ -212,7 +213,7 @@ function renderHead() {
 const VIEWS = ['week', 'plan', 'run', 'log', 'progress'];
 const view = () => { const h = location.hash.slice(1); return VIEWS.includes(h) ? h : 'week'; };
 function render() { PLAN = buildPlan(); renderHead(); ({ week: renderWeek, plan: renderPlan, run: renderRun, log: renderLog, progress: renderProgress })[view()](); }
-function show() { if (!S.settings.onboarded) { onboard(); return; } const v = view(); VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; }); document.querySelectorAll('.tabbar a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + v ? 'page' : 'false')); render(); window.scrollTo(0, 0); }
+function show() { if (!S.settings.onboarded) { onboard(); return; } const v = view(); VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; }); document.querySelectorAll('.tabbar a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + v ? 'page' : 'false')); render(); window.scrollTo(0, 0); maybeCheckin(); }
 window.addEventListener('hashchange', show);
 
 /* ================= onboarding ================= */
@@ -245,6 +246,8 @@ function renderOnb() {
     h = `<h1>How much time do you have?</h1><label>Runs per week</label>${seg('runs', [3, 4, 5].map(v => ({ l: v, v })), O.runs)}
     <label>Longest weekday run you can fit in</label>${seg('maxMins', [30, 45, 60, 90].map(v => ({ l: v + ' min', v })), O.maxMins)}
     <p class="mute sm" style="margin-top:-6px">Long runs can go over this, so save them for when you have more time.</p>
+    <label>How quickly should it build?</label>${seg('style', [{ l: 'Cautious', v: 'cautious' }, { l: 'Standard', v: 'standard' }, { l: 'Ambitious', v: 'ambitious' }], O.style || 'standard')}
+    <p class="mute sm" style="margin-top:-6px">${{ cautious: 'Builds slowly: no run more than 10% longer than your longest in the past month. Lowest injury risk.', standard: 'Similar to classic plans like Hal Higdon\u2019s: steady weekly progress. Right for most people.', ambitious: 'Builds faster, for people who recover well. You\u2019ll be asked how it\u2019s going so you can ease off if needed.' }[O.style || 'standard']}</p>
     <div class="card preview"><h3>Your plan</h3><p class="sm" style="margin:6px 0">${p.length} weeks · builds to ≈ ${peak} km a week · longest run ${pl} km · ${O.goalMode === 'time' ? 'goal ' + fmtT(parseT(O.goal)) : 'predicted ' + fmtT(rl.tgt)}</p>${planBars(p, -1)}
     <p class="mute sm">Week 1: ${p[0].ss.map(s => esc(s.n + ' ' + s.km + ' km')).join(', ')}.</p></div>${warnHTML()}${nav(O._edit ? 'Update my plan' : 'Start my plan')}`; }
   $('#onbBody').innerHTML = dots + h; $('#onb').scrollTo(0, 0);
@@ -271,6 +274,55 @@ function finishOnb() {
   if (!keepStart) { S.done = {}; S.ease = {}; S.mods = {}; }
   save(); O = null; oStep = 0; $('#onb').hidden = true; location.hash = '#week'; show(); toast(edit ? 'Plan updated' : 'Your plan is ready');
 }
+
+/* ================= check-ins: every few runs, offer to adapt the plan ================= */
+const CAPS = [30, 45, 60, 90, 120], STYLES = ['cautious', 'standard', 'ambitious'];
+function checkinDue() {
+  const s = S.settings, every = +s.checkEvery || 0; if (!every || !PLAN.length) return false;
+  const wk = PLAN[curIdx()]; if (/Taper|Race/.test(wk.phase)) return false;
+  return S.runs.length - ((S.checkin || {}).runs || 0) >= every && (S.checkin || {}).date !== ymd(today());
+}
+function checkinOptions() {
+  const s = S.settings, opts = { today: today(), ease: S.ease, mods: S.mods, fitAdj: S.fitAdj };
+  const nx = curIdx() + 1, now = E.whatIf(s, opts, {}, nx), cap = +s.maxMins || 60, R = +s.runs || 3, si = Math.max(0, STYLES.indexOf(s.style || 'standard'));
+  const recent = S.runs.slice().sort((a, b) => (a.date + (a.t || '')).localeCompare(b.date + (b.t || ''))).slice(-(+s.checkEvery || 3));
+  const easy = recent.filter(r => r.feel === 'Easy').length, hard = recent.filter(r => r.feel === 'Hard' || r.feel === 'Too hard').length;
+  const prevWks = PLAN.slice(Math.max(0, curIdx() - 2), curIdx() + 1), tot = prevWks.reduce((a, w) => a + w.ss.filter(x => !x.skipped).length, 0), dn = prevWks.reduce((a, w) => a + status(w).filter(x => x.done).length, 0);
+  const done = tot ? dn / tot : 1;
+  const gain = {}, eff = (ch, id) => {
+    const r = E.whatIf(s, opts, ch, nx), d = r1(r.peakLong - now.peakLong); gain[id] = d;
+    const nxt = r.next && now.next && Math.abs(r.next.km - now.next.km) >= 0.5 ? ` Next week: ${r.next.km} km with a ${r.next.long} km long run (now ${now.next.km} km / ${now.next.long} km).` : '';
+    return (d === 0 ? `Longest run stays at ${r.peakLong} km.` : `Longest run ${d > 0 ? 'rises' : 'drops'} to ${r.peakLong} km (${d > 0 ? '+' : ''}${d}), peak week ${r.peakKm} km.`) + nxt; };
+  const o = [];
+  if (si < 2) o.push({ id: 'faster', score: easy * 2 + (done > 0.8 ? 1 : 0) - hard * 2, t: 'Build up a bit faster', d: 'Switch to ' + E.STYLE[STYLES[si + 1]].label.toLowerCase() + ' progression. ' + eff({ style: STYLES[si + 1] }, 'faster'), ch: { style: STYLES[si + 1] } });
+  if (CAPS.find(c => c > cap)) { const c = CAPS.find(c => c > cap); o.push({ id: 'time', score: 1 + (now.peakLong < 16 ? 2 : 0), t: `I have more time on weekdays (${c} min)`, d: eff({ maxMins: c }, 'time'), ch: { maxMins: c } }); }
+  if (R < 5) o.push({ id: 'run', score: (now.peakLong < 16 ? 2 : 0) + (easy ? 1 : 0) + (done > 0.9 ? 1 : 0), t: `I could fit in ${R + 1} runs a week`, d: eff({ runs: R + 1 }, 'run'), ch: { runs: R + 1 } });
+  if (si > 0) o.push({ id: 'slower', score: hard * 2 + (done < 0.6 ? 2 : 0), t: 'Ease off a bit', d: 'Next week about 10% lighter, then ' + E.STYLE[STYLES[si - 1]].label.toLowerCase() + ' progression from there. ' + eff({ style: STYLES[si - 1] }, 'slower'), ch: { style: STYLES[si - 1] }, apply: () => { const i = curIdx() + 1; S.ease[i] = Math.min(+S.ease[i] || 1, 0.9); } });
+  else o.push({ id: 'lighter', score: hard * 2 + (done < 0.6 ? 2 : 0), t: 'Make next week lighter', d: 'About 15% less next week, then back on plan.', apply: () => { const i = curIdx() + 1; S.ease[i] = Math.min(+S.ease[i] || 1, 0.85); } });
+  if (CAPS.find(c => c < cap)) { const c = [...CAPS].reverse().find(c => c < cap); o.push({ id: 'lesstime', score: (done < 0.6 ? 2 : 0), t: `Less time on weekdays than I thought (${c} min)`, d: eff({ maxMins: c }, 'lesstime'), ch: { maxMins: c } }); }
+  if (R > 3) o.push({ id: 'fewer', score: (done < 0.5 ? 2 : 0), t: `Drop to ${R - 1} runs a week`, d: eff({ runs: R - 1 }, 'fewer'), ch: { runs: R - 1 } });
+  // growth options are ranked by how much they actually help; one that changes nothing is explained, not suggested
+  o.forEach(x => { if (['faster', 'time', 'run'].includes(x.id)) { const g = gain[x.id] || 0; x.score += Math.min(3, g / 1.5); if (g < 0.5 && x.id === 'faster') { x.score -= 4; x.d += ' Your weekday time is what\u2019s holding the plan back, so more time or another run helps more.'; } } });
+  o.sort((a, b) => b.score - a.score);
+  const summary = recent.length ? `Your last ${recent.length} runs: ${['Easy', 'Just right', 'Hard', 'Too hard'].map(f => [f, recent.filter(r => r.feel === f).length]).filter(x => x[1]).map(x => x[1] + ' felt ' + x[0].toLowerCase()).join(', ') || 'no feel ratings yet'}. You\u2019ve done ${dn} of ${tot} sessions in the last few weeks.` : '';
+  return { o, summary, now };
+}
+let CHECK = null;
+function openCheckin() {
+  CHECK = checkinOptions(); const { o, summary, now } = CHECK;
+  openModal(`<span class="tag">Check-in</span><h3 style="margin:6px 0 4px">How\u2019s the plan fitting your life?</h3><p class="mute sm" style="margin:0 0 4px">${esc(summary)} Right now your longest run peaks at ${now.peakLong} km.</p>
+  ${o.slice(0, 4).map((x, i) => `<button class="opt" data-ci="${x.id}">${esc(x.t)}${i === 0 && x.score > 0 ? ' <span class="tag q" style="margin-left:4px">Suggested</span>' : ''}<small>${esc(x.d)}</small></button>`).join('')}
+  <button class="opt" data-ci="keep">Keep it as it is<small>Your plan stays the same.</small></button>
+  <div class="row" style="margin-top:10px;justify-content:space-between"><button class="small ghost" data-ci="less">Ask me less often</button><button class="small ghost" data-ci="off">Turn check-ins off</button></div>`);
+}
+function answerCheckin(id) {
+  S.checkin = { runs: S.runs.length, date: ymd(today()) };
+  if (id === 'less') S.settings.checkEvery = 6; else if (id === 'off') S.settings.checkEvery = 0;
+  const x = CHECK && CHECK.o.find(y => y.id === id);
+  if (x) { const before = CHECK.now.peakLong; if (x.ch) Object.assign(S.settings, x.ch); if (x.apply) x.apply(); S.coachLog.push({ date: ymd(today()), title: 'Check-in: ' + x.t }); save(); closeModal(); render(); toast(PLANINFO ? `Plan updated. Longest run now peaks at ${PLANINFO.peakLong} km (was ${before}).` : 'Plan updated'); return; }
+  save(); closeModal(); render(); toast(id === 'off' ? 'Check-ins turned off. Turn them back on in Progress.' : id === 'less' ? 'I\u2019ll check in every 6 runs' : 'Plan unchanged');
+}
+function maybeCheckin() { if ($('#modal').hidden && $('#onb').hidden && $('#live').hidden && view() === 'week' && checkinDue()) setTimeout(() => { if ($('#modal').hidden) openCheckin(); }, 600); }
 
 /* ================= modal, toast, sheets ================= */
 function openModal(html) { $('#modalBody').innerHTML = html; $('#modal').hidden = false; }
@@ -478,12 +530,13 @@ document.addEventListener('click', async e => {
   else if (d.mod !== undefined) { const k = d.mod, prev = S.mods[k]; if (d.v) S.mods[k] = d.v; else delete S.mods[k]; save(); closeModal(); render(); toast(d.v === 'skip' ? 'Skipped' : d.v ? 'Session changed' : 'Back to the plan', () => { if (prev) S.mods[k] = prev; else delete S.mods[k]; save(); render(); }); }
   else if (d.accept || d.dismiss) { const id = d.accept || d.dismiss, c = coach().find(x => x.id === id); S.seen[id] = true; if (d.accept && c && c.apply) { c.apply(); S.coachLog.push({ date: ymd(today()), title: c.title }); toast('Plan updated'); } save(); render(); }
   else if (d.feel) { const r = S.runs.find(x => x.id === d.id); if (r) { r.feel = d.feel; save(); } document.querySelectorAll('[data-feel]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); }
+  else if (d.ci) answerCheckin(d.ci);
   else if (d.open) openRun(d.open);
   else if (d.del) { const id = d.del, r = S.runs.find(x => x.id === id), pts = await trackGet(id); S.runs = S.runs.filter(x => x.id !== id); save(); closeModal(); render(); toast('Run deleted', async () => { S.runs.push(r); if (pts) await trackPut(id, pts); save(); render(); }); setTimeout(() => { if (!S.runs.some(x => x.id === id)) trackDel(id); }, 5500); }
   else if (d.onb) { if (d.onb === 'cancel') { O = null; oStep = 0; $('#onb').hidden = true; return; } readOnb(); if (d.onb === 'back') { oStep--; renderOnb(); return; } const err = onbValid(); if (err) { toast(err); return; } if (oStep === 5) finishOnb(); else { oStep++; renderOnb(); } }
   else if (d.level) { O.level = d.level; document.querySelectorAll('[data-level]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }
   else if (d.goal) { readOnb(); O.goalMode = d.goal; renderOnb(); }
-  else if (d.seg) { readOnb(); O[d.seg] = d.seg === 'recentDist' ? d.v : +d.v; renderOnb(); }
+  else if (d.seg) { readOnb(); O[d.seg] = (d.seg === 'recentDist' || d.seg === 'style') ? d.v : +d.v; renderOnb(); }
   else switch (b.id) {
     case 'startRun': startRun($('#rSess').value); break;
     case 'goAnyway': go321(); break;
@@ -493,13 +546,14 @@ document.addEventListener('click', async e => {
     case 'dropPending': clearPending(); render(); break;
     case 'lPause': togglePause(); break;
     case 'lSkip': skipStep(); break;
-    case 'mClose': closeModal(); break;
+    case 'mClose': closeModal(); maybeCheckin(); break;
     case 'undo': if (undoFn) { const f = undoFn; undoFn = null; $('#toast').hidden = true; f(); } break;
     case 'addManual': manualForm(); break;
     case 'gpxBtn': $('#gpx').click(); break;
     case 'dGpx': { const id = $('#modalBody').dataset.run, r = S.runs.find(x => x.id === id), pts = await trackGet(id); if (r && pts) download((r.name || 'run').replace(/[^\w -]/g, '') + ' ' + r.date + '.gpx', toGPX(r, pts), 'application/gpx+xml'); break; }
     case 'editPlan': oStep = 0; O = null; onboard(true); break;
     case 'restart': S.settings.start = ymd(monday(today())); S.done = {}; S.ease = {}; S.mods = {}; save(); render(); toast('Plan restarted from this week'); break;
+    case 'checkNow': openCheckin(); break;
     case 'resetPace': S.fitAdj = 1; save(); render(); toast('Paces reset'); break;
     case 'exportBk': { const tracks = await trackAll(); download('run-coach-backup-' + ymd(today()) + '.json', JSON.stringify({ app: 'run-coach', v: 2, state: S, tracks }), 'application/json'); toast('Backup exported'); break; }
     case 'importBk': $('#bkFile').click(); break;
@@ -511,6 +565,7 @@ document.addEventListener('change', async e => {
   if (id === 'rSess') showSessDetail();
   if (id === 'fVoice') { S.settings.voice = e.target.checked; save(); }
   if (id === 'fAuto') { S.settings.autoPause = e.target.checked; save(); }
+  if (id === 'fCheck') { S.settings.checkEvery = +e.target.value; save(); }
   if (id === 'gpx') { let n = 0; for (const f of e.target.files) { try { const g = await readGPX(f); if (g && !S.runs.some(r => r.id === g.run.id)) { S.runs.push(g.run); await trackPut(g.run.id, g.pts); n++; } } catch (x) {} } save(); render(); toast(n ? `Imported ${n} run${n === 1 ? '' : 's'}` : 'Nothing new imported'); }
   if (id === 'bkFile') { const f = e.target.files[0]; if (!f) return; try { const dd = JSON.parse(await f.text()); if (dd.app !== 'run-coach' || !dd.state) throw 0; localStorage.setItem(KEY, JSON.stringify(dd.state)); load(); for (const [k, v] of Object.entries(dd.tracks || {})) await trackPut(k, v); save(); render(); toast('Backup restored'); } catch (x) { toast('That file isn’t a Run Coach backup'); } }
 });

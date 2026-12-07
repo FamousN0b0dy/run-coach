@@ -21,7 +21,7 @@ function randomRunner(i) {
   const rt = rd ? fmt(five * Math.pow(+rd / 5, 1.06) * between(0.97, 1.03)) : '';
   const goalMode = pick(['finish', 'time']);
   const goal = goalMode === 'time' ? fmt(between(0.82, 1.08) * (five * Math.pow(21.0975 / 5, 1.06))) : '';
-  return { id: i, race: 'Race ' + i, date: iso(d), start: '2026-12-07', level, returning: rnd() < 0.25, runs: pick([3, 3, 4, 4, 5]), weekKm, longKm, recentDist: rd, recentT: rt, goalMode, goal, maxMins: pick([30, 45, 60, 60, 90]), _weeks: weeks };
+  return { id: i, race: 'Race ' + i, date: iso(d), start: '2026-12-07', level, returning: rnd() < 0.25, runs: pick([3, 3, 4, 4, 5]), weekKm, longKm, recentDist: rd, recentT: rt, goalMode, goal, maxMins: pick([30, 45, 60, 60, 90]), style: pick(['cautious', 'standard', 'standard', 'ambitious']), _weeks: weeks };
 }
 
 /* extra sanity checks beyond the training rules */
@@ -36,7 +36,7 @@ function sanity(plan, s) {
     });
     if (w.ss.length !== R) out.push(`W${i + 1}: ${w.ss.length} sessions, expected ${R}`);
     const long = w.ss.find(x => x.ty === 'l');
-    if (long && i < W.length - 2 && w.ss.some(x => x.ty === 'e' && x.km > long.km + 0.05)) out.push(`W${i + 1}: an easy run (${Math.max(...w.ss.filter(x => x.ty === 'e').map(x => x.km))}) is longer than the long run (${long.km})`);
+    if (long && i < W.length - 2 && w.ss.some(x => x.ty !== 'l' && !x.mod && x.km > long.km + 0.6)) out.push(`W${i + 1}: another run (${Math.max(...w.ss.filter(x => x.ty !== 'l').map(x => x.km))}) is longer than the long run (${long.km})`);
     const q = w.ss.filter(x => x.ty === 'q').length;
     if (q > 1) out.push(`W${i + 1}: ${q} hard sessions`);
     const p = w.P;

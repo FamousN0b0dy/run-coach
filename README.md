@@ -33,6 +33,10 @@ From your answers it works out your current fitness. If your goal is beyond what
 - Miss sessions, and it eases two weeks back to 80% instead of making you cram.
 - Run easy days too fast, or run far more than planned, and it warns you.
 
+**Check-ins.** Every 3 runs (or 6, or never) a pop-up asks how the plan is fitting your life. You can build up faster or ease off, add a run, drop one, or change how much weekday time you have. Each option shows its effect before you pick it, for example "Longest run rises to 17.4 km (+4)". The app suggests the option that helps most, based on how your recent runs felt and how many sessions you've completed.
+
+**Progression style.** Cautious follows the 2025 single-run research strictly. Standard is the default and is close to Higdon-style plans. Ambitious is for runners who recover well.
+
 **You stay in control.** Any session can be made shorter, swapped for an easy run, or skipped, and every change can be undone.
 
 **Run tracking:**
