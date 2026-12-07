@@ -12,7 +12,7 @@ const addD = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); retu
 const monday = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addD(x, -((x.getDay() + 6) % 7)); };
 const today = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
 const fmtT = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? h + ':' + pad(m) + ':' + pad(x) : m + ':' + pad(x); };
-const fmtP = s => (!isFinite(s) || s <= 0) ? '–' : Math.floor(s / 60) + ':' + pad(Math.round(s % 60) % 60) + '/km';
+const fmtP = s => { if (!isFinite(s) || s <= 0) return '–'; s = Math.round(s); return Math.floor(s / 60) + ':' + pad(s % 60) + '/km'; };
 const fmtPs = s => fmtP(s).replace('/km', '');
 const parseT = str => { if (!str) return 0; const p = String(str).trim().split(':').map(Number); if (p.some(isNaN)) return 0; return p.reduce((a, b) => a * 60 + b, 0); };
 const r1 = n => Math.round(n * 10) / 10, r2 = n => Math.round(n * 100) / 100, r4 = n => Math.round(n * 1e4) / 1e4;

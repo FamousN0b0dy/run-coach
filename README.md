@@ -52,6 +52,8 @@ The plan engine (`plan.js`) follows evidence-based rules. Each rule is listed wi
 
 `node tools/audit.js` builds plans for 11 different runner profiles, from total beginners to 5-runs-a-week runners, and checks every week against those rules. It also prints each plan next to published benchmarks (Higdon, Pfitzinger) so the comparison can be read side by side.
 
+`node tools/fuzz.js 2000` builds plans for randomly generated runners and checks every rule. It also runs sanity checks: no run over your weekday time limit, no easy run longer than the long run, at most one hard session a week, a taper and a race present, and a warning shown whenever the long run peaks below 16 km. Add `--show 3` to print full plans to read through, or `--case N` to inspect one runner.
+
 ## Install on iPhone
 
 1. Open the GitHub Pages link in **Safari**.
